@@ -223,6 +223,7 @@ public class AuditScoreManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        ApplyLevel();
         LastRun = new AuditRunStats(); // fresh stats for every maze scene load
         LastRun.Cap = _capBeforeKnockout;
         _cleaned = _startCleaned;
@@ -233,6 +234,22 @@ public class AuditScoreManager : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+    }
+
+    // The chosen level replaces the Inspector values when its "Override Ambient" box is ticked.
+    private void ApplyLevel()
+    {
+        AmbientLevelSettings level = MazeDifficultySettings.CurrentAmbient;
+        if (level == null) return;
+
+        _aiDrainPerSecond  = level.aiDrainPerSecond;
+        _strikeIntervalMin = level.strikeIntervalMin;
+        _strikeIntervalMax = level.strikeIntervalMax;
+        _strikeDamage      = level.strikeDamage;
+        _recordShieldV2    = level.recordShield;
+        _checkWindow       = level.checkWindow;
+        _correctFlagBonus  = level.correctFlagBonus;
+        _wrongFlagPenalty  = level.wrongFlagPenalty;
     }
 
     /// <summary>Called once per item, the first time the player comes close enough to have seen it.</summary>

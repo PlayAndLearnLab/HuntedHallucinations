@@ -19,6 +19,10 @@ public class PuzzleManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+
+        // The level picked in the Difficulty scene wins over the asset assigned here (same as PenaltyMazeManager).
+        if (GameSession.SelectedDifficulty != null)
+            _difficultySettings = GameSession.SelectedDifficulty;
     }
 
     public MazeDifficultySettings DifficultySettings => _difficultySettings;

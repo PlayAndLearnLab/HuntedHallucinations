@@ -17,6 +17,10 @@ public class VisualPuzzleData : PuzzleData
     [Tooltip("Extra hallucinated versions used only for corridor items, on top of the list above. Ignored at intersections.")]
     public GameObject[] ambientHallucinatedPrefabs;
 
+    [Header("How hard each fake is to spot (fill in with Maze > Rate Hallucinations)")]
+    [Tooltip("Ratings for the hallucinated prefabs above. Unrated fakes count as this puzzle's difficulty.")]
+    public System.Collections.Generic.List<RatedFakePrefab> fakeRatings = new System.Collections.Generic.List<RatedFakePrefab>();
+
     [TextArea]
     [Tooltip("Short hint shown in the popup when this puzzle appears")]
     public string playerHint = "One of these assets has not been hallucinated. Follow the real one.";

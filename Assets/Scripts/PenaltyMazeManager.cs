@@ -89,6 +89,8 @@ public class PenaltyMazeManager : MonoBehaviour
         _player.transform.position = Vector3.down * 100f;
         Physics.SyncTransforms();
 
+        WrongPathTrigger.ResetAll();
+
         yield return new WaitForSeconds(0.3f);
 
         // Teleport to cell [0,0] of the existing maze — no rebuild

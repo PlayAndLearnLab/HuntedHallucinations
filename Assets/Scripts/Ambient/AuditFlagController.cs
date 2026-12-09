@@ -54,6 +54,14 @@ public class AuditFlagController : MonoBehaviour
 
     void Start()
     {
+        AmbientLevelSettings level = MazeDifficultySettings.CurrentAmbient;
+        if (level != null)
+        {
+            _phantomEnabled     = level.phantomEnabled;
+            _phantomIntervalMin = level.phantomIntervalMin;
+            _phantomIntervalMax = level.phantomIntervalMax;
+        }
+
         _spots.Clear(); // fresh scene = no leftover phantom spots (static list survives scene reloads)
         // A prompt panel assigned in the Inspector starts hidden.
         if (_promptObject != null)

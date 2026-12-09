@@ -150,15 +150,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZombieManager
   _mazeGenerator: {fileID: 1226996006}
   _zombiePrefabs:
-  - {fileID: 919132149155446097, guid: 155bbf95f64914cd7b1a96ba6fccfa4b, type: 3}
   - {fileID: 919132149155446097, guid: e4911d3033c8646ef962c60355d47ab8, type: 3}
-  - {fileID: 919132149155446097, guid: 35b8181729096411c8f3a6c3958a3a99, type: 3}
-  - {fileID: 919132149155446097, guid: a84bf79c3f32944d4b873cc57e3984c6, type: 3}
   _zombieScale: 0.7
   _idleClip: {fileID: -203655887218126122, guid: 54681a5bcd6f84482a4a37179ac1d449, type: 3}
   _pairs:
   - name: Movement
     isMovement: 1
+    difficulty: 2
     optionA:
       label: walk
       clips:
@@ -175,6 +173,7 @@ MonoBehaviour:
       wontImage: {fileID: 21300000, guid: 45e072c78ceb54995aded0141e4939b3, type: 3}
   - name: Fighting
     isMovement: 0
+    difficulty: 1
     optionA:
       label: Punch
       clips:
@@ -191,6 +190,7 @@ MonoBehaviour:
       wontImage: {fileID: 21300000, guid: 434c0fc85b66543de9fa4f3fffbe36d1, type: 3}
   - name: Trick
     isMovement: 0
+    difficulty: 3
     optionA:
       label: Jump
       clips:
@@ -207,6 +207,7 @@ MonoBehaviour:
       wontImage: {fileID: 21300000, guid: 2a1ef1717d00d441c86201520bf56179, type: 3}
   - name: Dance
     isMovement: 0
+    difficulty: 3
     optionA:
       label: Dance hip hop
       clips:

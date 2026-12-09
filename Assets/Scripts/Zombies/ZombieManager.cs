@@ -59,6 +59,12 @@ public class ZombieBehaviourPair
              "Leave unticked for actions done standing still (punch / kick, jump / spin, dances).")]
     public bool isMovement;
 
+    [Tooltip("How hard it is to tell the two sides apart against the page (walk / dance = Easy, walk / strut = Hard). " +
+             "Each level shows hard pairs more or less often. Unrated counts as Medium. Also editable in Maze > Rate Hallucinations.")]
+    public HallucinationDifficulty difficulty = HallucinationDifficulty.Unrated;
+
+    public PuzzleDifficulty Tier => HallucinationRating.ToPuzzleDifficulty(difficulty, PuzzleDifficulty.Medium);
+
     public ZombieBehaviourSide optionA = new ZombieBehaviourSide();
     public ZombieBehaviourSide optionB = new ZombieBehaviourSide { label = "jog", moveSpeed = 2.5f };
 
@@ -194,9 +200,19 @@ public class ZombieManager : MonoBehaviour
 
     // ---------- lifecycle ----------
 
+    // This level's subtlety mix (null = no level override: featured pairs are picked at random, as before).
+    private AmbientLevelSettings _level;
+
     void Awake()
     {
         _instance = this;
+        _level = MazeDifficultySettings.CurrentAmbient;
+        if (_level != null)
+        {
+            _fakeChance    = _level.zombieFakeChance;
+            _maxAlive      = _level.zombieMaxAlive;
+            _monsterChance = _level.monsterChance;
+        }
         RollRules();
         BuildPage();
     }
@@ -485,7 +501,10 @@ public class ZombieManager : MonoBehaviour
 
         // What this zombie does.
         bool fake = Random.value < _fakeChance;
-        ZombieBehaviourPair featuredPair = _usable[Random.Range(0, _usable.Count)];
+        // The level's mix picks the pair for REAL and FAKE zombies alike, so "this pair is subtle" never hints at which is which.
+        ZombieBehaviourPair featuredPair = _level == null
+            ? _usable[Random.Range(0, _usable.Count)]
+            : HallucinationRating.PickClosest(_usable, _usable.ConvertAll(p => p.Tier), _level.PickFakeTier());
         ZombieBehaviourSide featured = fake ? featuredPair.Forbidden : featuredPair.Allowed;
 
         var movePairs = _usable.FindAll(p => p.isMovement);

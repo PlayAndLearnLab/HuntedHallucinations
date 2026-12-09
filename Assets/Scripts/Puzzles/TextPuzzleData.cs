@@ -16,6 +16,10 @@ public class TextPuzzleData : PuzzleData
     [Tooltip("Extra false statements used only for corridor items, on top of the list above. Ignored at intersections.")]
     [TextArea] public string[] ambientFalseStatements;
 
+    [Header("How hard each fake is to spot (fill in with Maze > Rate Hallucinations)")]
+    [Tooltip("Ratings for the false statements above, matched by text. Unrated ones count as this puzzle's difficulty.")]
+    public System.Collections.Generic.List<RatedFakeStatement> fakeRatings = new System.Collections.Generic.List<RatedFakeStatement>();
+
     [TextArea]
     [Tooltip("Short hint shown in the popup when this puzzle appears")]
     public string playerHint = "One of these statements is true. Follow the correct one.";

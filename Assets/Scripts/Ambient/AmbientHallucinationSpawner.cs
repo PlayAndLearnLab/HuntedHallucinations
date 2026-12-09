@@ -109,7 +109,35 @@ public class AmbientHallucinationSpawner : MonoBehaviour
         return VerifyPhase ? delay * _verifyPhaseDecoyScale : delay;
     }
 
-    void Awake() { _instance = this; }
+    // Fake subtlety mix for this level (null = no level override: fakes are picked at random, as before).
+    private AmbientLevelSettings _level;
+
+    void Awake()
+    {
+        _instance = this;
+        ApplyLevel();
+    }
+
+    // The chosen level (Easy / Medium / Hard asset) replaces the Inspector values when its "Override Ambient" box is ticked.
+    private void ApplyLevel()
+    {
+        _level = MazeDifficultySettings.CurrentAmbient;
+        if (_level == null) return;
+
+        _fakeChance                = _level.fakeChance;
+        _verifyPhaseFakeChance     = _level.verifyPhaseFakeChance;
+        _verifyPhaseAfterJunctions = _level.verifyPhaseAfterJunctions;
+        _minItemsPerPage           = _level.minItemsPerJunction;
+        _maxItemsPerPage           = _level.maxItemsPerJunction;
+        _itemsAhead                = _level.itemsAhead;
+        _maxActiveV2               = _level.maxActive;
+        _realPrefabShare           = _level.realPrefabShare;
+        _obviousFakeCount          = _level.obviousFakeCount;
+        _obviousStopAfterJunctions = _level.obviousStopAfterJunctions;
+        _decoyIntervalMin          = _level.decoyIntervalMin;
+        _decoyIntervalMax          = _level.decoyIntervalMax;
+        Log($"level '{MazeDifficultySettings.Current.name}' applied (fakes: {_level.fakeEasyShare:0.##} easy / {_level.fakeMediumShare:0.##} medium / {_level.fakeHardShare:0.##} hard).");
+    }
 
     void OnEnable()  { IntersectionZone.PlayerLeft += HandlePuzzleCompleted; }
     void OnDisable() { IntersectionZone.PlayerLeft -= HandlePuzzleCompleted; }
@@ -517,7 +545,7 @@ public class AmbientHallucinationSpawner : MonoBehaviour
         if (data is VisualPuzzleData visual)
         {
             GameObject prefab = fake
-                ? RandomNonNull(visual.hallucinatedPrefabs, visual.ambientHallucinatedPrefabs)
+                ? PickFake(visual)
                 : RandomNonNull(new[] { visual.correctPrefab }, visual.ambientCorrectPrefabs);
             if (prefab == null) return false;
             obj = Instantiate(prefab, basePos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
@@ -526,7 +554,7 @@ public class AmbientHallucinationSpawner : MonoBehaviour
         else if (data is TextPuzzleData text)
         {
             string statement = fake
-                ? RandomNonEmpty(text.falseStatements, text.ambientFalseStatements)
+                ? PickFake(text)
                 : RandomNonEmpty(new[] { text.trueStatement }, text.ambientTrueStatements);
             if (string.IsNullOrEmpty(statement) || _textLabelPrefab == null) return false;
 
@@ -549,6 +577,42 @@ public class AmbientHallucinationSpawner : MonoBehaviour
 
         Log($"SPAWNED {(fake ? "FAKE" : "REAL")} '{data.pageTitle}' at cell [{cell.GridX},{cell.GridZ}]", obj);
         return true;
+    }
+
+    // ---------- fake subtlety per level ----------
+
+    // A hallucinated prefab whose rating matches this level's mix (closest tier if the puzzle has none of the wanted one).
+    private GameObject PickFake(VisualPuzzleData visual)
+    {
+        if (_level == null) return RandomNonNull(visual.hallucinatedPrefabs, visual.ambientHallucinatedPrefabs);
+
+        var items = new List<GameObject>();
+        var tiers = new List<PuzzleDifficulty>();
+        foreach (GameObject[] pool in new[] { visual.hallucinatedPrefabs, visual.ambientHallucinatedPrefabs })
+        {
+            if (pool == null) continue;
+            foreach (GameObject g in pool)
+                if (g != null) { items.Add(g); tiers.Add(HallucinationRating.TierOf(visual, g)); }
+        }
+        PuzzleDifficulty wanted = _level.PickFakeTier();
+        GameObject pick = HallucinationRating.PickClosest(items, tiers, wanted);
+        if (pick != null) Log($"fake '{pick.name}' ({HallucinationRating.TierOf(visual, pick)}, wanted {wanted})");
+        return pick;
+    }
+
+    private string PickFake(TextPuzzleData text)
+    {
+        if (_level == null) return RandomNonEmpty(text.falseStatements, text.ambientFalseStatements);
+
+        var items = new List<string>();
+        var tiers = new List<PuzzleDifficulty>();
+        foreach (string[] pool in new[] { text.falseStatements, text.ambientFalseStatements })
+        {
+            if (pool == null) continue;
+            foreach (string s in pool)
+                if (!string.IsNullOrEmpty(s)) { items.Add(s); tiers.Add(HallucinationRating.TierOf(text, s)); }
+        }
+        return HallucinationRating.PickClosest(items, tiers, _level.PickFakeTier());
     }
 
     // Picks one non-empty entry from the combined pools (any pool may be null).

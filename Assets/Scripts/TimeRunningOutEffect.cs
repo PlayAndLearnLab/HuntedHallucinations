@@ -134,6 +134,17 @@ public class TimeRunningOutEffect : MonoBehaviour
     private static readonly int DesatId      = Shader.PropertyToID("_TRO_Desaturate");
     private static readonly int DarkenId     = Shader.PropertyToID("_TRO_EdgeDarken");
 
+    private void Start()
+    {
+        // The chosen level replaces the bar's vision thresholds when its "Override Ambient" box is ticked.
+        AmbientLevelSettings level = MazeDifficultySettings.CurrentAmbient;
+        if (level != null)
+        {
+            _barEffectStartsBelow = level.barEffectStartsBelow;
+            _barMaxStrength       = level.barMaxStrength;
+        }
+    }
+
     private void Update()
     {
         float target = _overrideIntensity ? _debugIntensity : ComputeTarget();
