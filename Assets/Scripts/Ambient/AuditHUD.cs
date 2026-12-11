@@ -40,6 +40,23 @@ public class AuditHUD : MonoBehaviour
     private float _highlightTimer;
     private bool _wasHighlighting;
     private static readonly Color HighlightYellow = new Color(1f, 0.85f, 0.2f);
+
+    // ---- "corrupted build file" look: dark panel, thin blood-red border, aged-paper typewriter text ----
+    private static readonly Color Ink         = new Color(0.85f, 0.76f, 0.60f);       // aged-paper text (name kept from the parchment version)
+    private static readonly Color BloodInk    = new Color(0.77f, 0.20f, 0.16f);       // the AI's red
+    private static readonly Color PanelColor  = new Color(0.07f, 0.055f, 0.055f, 0.92f);
+    private static readonly Color BorderColor = new Color(0.36f, 0.10f, 0.09f, 1f);
+    private static readonly Color PaperFill   = new Color(0.85f, 0.76f, 0.60f, 1f);   // the player's side of the bar
+    private const string PctColorTag = "<color=#C4342A>";
+    private TMP_FontAsset _paperFont;
+    private bool _fillUsesSprite = false;
+    private TMP_Text _youText, _aiText;
+    private float _firstShownTime = -1f;
+    private bool _captionShown = true;
+    private const float CaptionSeconds = 45f;   // the caption explains the bar at first, then gets out of the way
+    private const float PanelW = 520f, PanelH = 140f, PanelHNoCaption = 104f;
+    private const float AiIconSize = 92f;                              // fits inside the short (no-caption) panel
+    private static readonly Vector2 AiBasePos = new Vector2(-12f, 0f); // AI head sits inside the panel, right side
     private RectTransform _fillRT;
     private Image _fillImage;
     private Image _barBg;
@@ -47,7 +64,6 @@ public class AuditHUD : MonoBehaviour
     private Image _aiImage;
     private Canvas _hudCanvas;
     private Canvas _glitchCanvas;
-    private TMP_Text _header;
     private RectTransform _bubbleRT;
     private TMP_Text _bubbleText;
     private CanvasGroup _bubbleGroup;
@@ -92,7 +108,7 @@ public class AuditHUD : MonoBehaviour
     private const string KoLine = "Impossible... my output was perfect...";
 
     private float _shownFill;
-    private Color _targetColor = new Color(0.6f, 0.6f, 0.6f);
+    private Color _targetColor = Color.white;
     private int _lastPurged;
     private string _lastRank;
     private float _punchTimer;
@@ -112,11 +128,12 @@ public class AuditHUD : MonoBehaviour
     private const float StrikeTime = 0.6f;
     private const float ReactTime = 0.5f;
 
-    private static readonly Color Gray   = new Color(0.6f, 0.6f, 0.6f);
-    private static readonly Color Red    = new Color(0.95f, 0.25f, 0.25f);
-    private static readonly Color Orange = new Color(1f, 0.65f, 0.15f);
-    private static readonly Color Lime   = new Color(0.55f, 0.9f, 0.3f);
-    private static readonly Color Green  = new Color(0.2f, 1f, 0.55f);
+    // Fill tints, multiplied over the aged-paper fill: clean paper when sense-making is high, scorched red when low.
+    private static readonly Color Gray   = new Color(0.8f, 0.8f, 0.8f);
+    private static readonly Color Red    = new Color(1f, 0.45f, 0.38f);
+    private static readonly Color Orange = new Color(1f, 0.72f, 0.5f);
+    private static readonly Color Lime   = new Color(1f, 0.93f, 0.8f);
+    private static readonly Color Green  = Color.white;
 
     IEnumerator Start()
     {
@@ -221,7 +238,7 @@ public class AuditHUD : MonoBehaviour
 
         if (s.FakesFlagged > _lastPurged) _punchTimer = PunchTime;
         _lastPurged = s.FakesFlagged;
-        _purgedText.text = "Corrupted assets purged: " + s.FakesFlagged;
+        _purgedText.text = "Purged: " + s.FakesFlagged;
 
         if (s.Judgments >= AuditRunStats.MinJudgmentsForRank)
         {
@@ -240,6 +257,16 @@ public class AuditHUD : MonoBehaviour
         bool active = m.AiActive;
         bool show = _showFromStart || active || s.Judgments > 0;
         if (_panel.gameObject.activeSelf != show) _panel.gameObject.SetActive(show);
+        if (show && _firstShownTime < 0f) _firstShownTime = Time.unscaledTime;
+
+        // The caption explains the bar for the first ~45 s (and whenever a hint highlights the bar), then the paper shrinks.
+        bool wantCaption = _highlightTimer > 0f || (_firstShownTime >= 0f && Time.unscaledTime - _firstShownTime < CaptionSeconds);
+        if (wantCaption != _captionShown)
+        {
+            _captionShown = wantCaption;
+            _captionText.gameObject.SetActive(wantCaption);
+            _panel.sizeDelta = new Vector2(PanelW, wantCaption ? PanelH : PanelHNoCaption);
+        }
 
         float cleaned = m.Cleaned;
         bool suppressed = m.AiSuppressed;
@@ -251,13 +278,16 @@ public class AuditHUD : MonoBehaviour
         if (pctInt != _lastPct || suppressed != _lastSuppressed)
         {
             _lastPct = pctInt; _lastSuppressed = suppressed;
-            _labelText.text = suppressed ? "Sense-making: " + pctInt + "%  K.O.!" : "Sense-making: " + pctInt + "%";
+            _labelText.text = suppressed
+                ? "Sense-making " + PctColorTag + pctInt + "%</color>  K.O.!"
+                : "Sense-making " + PctColorTag + pctInt + "%</color>";
         }
 
         // bar
         _shownFill = Mathf.MoveTowards(_shownFill, cleaned, Time.unscaledDeltaTime * 1.5f);
-        _fillRT.anchorMax = new Vector2(Mathf.Clamp01(_shownFill), 1f);
-        _fillImage.color = Color.Lerp(_fillImage.color, _targetColor, Time.unscaledDeltaTime * 6f);
+        if (_fillUsesSprite) _fillImage.fillAmount = Mathf.Clamp01(_shownFill); // crop the parchment bar, don't squash it
+        else _fillRT.anchorMax = new Vector2(Mathf.Clamp01(_shownFill), 1f);
+        _fillImage.color = Color.Lerp(_fillImage.color, _targetColor * PaperFill, Time.unscaledDeltaTime * 6f);
 
         // purged counter pop
         float punch = 1f;
@@ -275,12 +305,12 @@ public class AuditHUD : MonoBehaviour
         {
             _flashTimer -= Time.unscaledDeltaTime;
             float k = Mathf.Clamp01(_flashTimer / FlashTime);
-            _labelText.color = Color.Lerp(Color.white, _targetColor, k);
+            _labelText.color = Color.Lerp(Ink, BloodInk, k);
             _labelText.rectTransform.localScale = Vector3.one * (1f + 0.12f * k);
         }
         else if (_labelWasFlashing)
         {
-            _labelText.color = Color.white;
+            _labelText.color = Ink;
             _labelText.rectTransform.localScale = Vector3.one;
         }
         _labelWasFlashing = _flashTimer > 0f;
@@ -292,16 +322,16 @@ public class AuditHUD : MonoBehaviour
             float p = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
             if (_flashTimer <= 0f)
             {
-                _labelText.color = Color.Lerp(Color.white, HighlightYellow, p);
+                _labelText.color = Color.Lerp(Ink, HighlightYellow, p);
                 _labelText.rectTransform.localScale = Vector3.one * (1f + 0.06f * p);
             }
-            _captionText.color = Color.Lerp(new Color(0.85f, 0.85f, 0.85f), HighlightYellow, p);
+            _captionText.color = Color.Lerp(Ink, HighlightYellow, p);
         }
         else if (_wasHighlighting)
         {
-            _labelText.color = Color.white;
+            _labelText.color = Ink;
             _labelText.rectTransform.localScale = Vector3.one;
-            _captionText.color = new Color(0.85f, 0.85f, 0.85f);
+            _captionText.color = Ink;
         }
         _wasHighlighting = _highlightTimer > 0f;
 
@@ -385,15 +415,15 @@ public class AuditHUD : MonoBehaviour
             offset = Random.insideUnitCircle * 6f * k;
             scale += 0.2f * k;
             tint = Color.Lerp(tint, Color.white, k * 0.6f);
-            _barBg.color = Color.Lerp(new Color(1f, 1f, 1f, 0.15f), new Color(1f, 0.1f, 0.1f, 0.6f), k);
+            _barBg.color = Color.Lerp(BarTrackColor, new Color(1f, 0.25f, 0.2f, 1f), k); // AI strike: the bar burns red
         }
         else if (_highlightTimer > 0f)
-            _barBg.color = Color.Lerp(new Color(1f, 1f, 1f, 0.15f), new Color(1f, 0.85f, 0.2f, 0.6f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
-        else _barBg.color = new Color(1f, 1f, 1f, 0.15f);
+            _barBg.color = Color.Lerp(BarTrackColor, new Color(1f, 0.75f, 0.35f, 1f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
+        else _barBg.color = BarTrackColor;
 
         _aiImage.color = tint;
         _aiRT.localScale = Vector3.one * scale;
-        _aiRT.anchoredPosition = new Vector2(-14f, 0f) + offset;
+        _aiRT.anchoredPosition = AiBasePos + offset;
     }
 
     // ---------- runtime UI ----------
@@ -448,76 +478,102 @@ public class AuditHUD : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        const float iconSize = 200f; //84f;
-        const float rightInset = iconSize + 28f;
+        LoadPaperArt();
 
+        const float iconSize = AiIconSize;
+        const float padL = 18f, padR = AiIconSize + 26f; // text and bar stop before the AI head
+
+        // ---- the panel: a dark "corrupted file" box with a thin red border ----
         var panelGO = new GameObject("Panel", typeof(RectTransform), typeof(Image));
         panelGO.transform.SetParent(canvasGO.transform, false);
         _panel = (RectTransform)panelGO.transform;
         _panel.anchorMin = _panel.anchorMax = new Vector2(0f, 1f);
         _panel.pivot = new Vector2(0f, 1f);
-        _panel.sizeDelta = new Vector2(560f, 158f);
+        _panel.sizeDelta = new Vector2(PanelW, PanelH);
         var bg = panelGO.GetComponent<Image>();
-        bg.color = new Color(0f, 0f, 0f, 0.5f);
+        bg.color = BorderColor; // the outer image is the border...
         bg.raycastTarget = false;
+        var innerGO = new GameObject("Inner", typeof(RectTransform), typeof(Image));
+        innerGO.transform.SetParent(panelGO.transform, false);
+        var innerRT = (RectTransform)innerGO.transform;
+        innerRT.anchorMin = Vector2.zero; innerRT.anchorMax = Vector2.one;
+        innerRT.offsetMin = new Vector2(1.5f, 1.5f); innerRT.offsetMax = new Vector2(-1.5f, -1.5f);
+        var inner = innerGO.GetComponent<Image>();
+        inner.color = PanelColor; // ...and this the dark body
+        inner.raycastTarget = false;
 
-        _header     = MakeText("Header", panelGO.transform, 20f, -6f, 26f, 12f, rightInset);
-        _header.text = "AI  vs.  YOU";
-        _header.fontStyle = FontStyles.Bold;
-        _header.color = new Color(1f, 0.45f, 0.4f);
-        _purgedText = MakeText("Purged", panelGO.transform, 24f, -32f, 30f, 12f, rightInset);
-        _labelText  = MakeText("Cleaned", panelGO.transform, 22f, -64f, 28f, 12f, rightInset);
+        // row 1: "Sense-making 50%" ............ "Purged: 0"
+        _labelText  = MakeText("Cleaned", panelGO.transform, 24f, -12f, 32f, padL, padR);
+        _labelText.richText = true;
+        _purgedText = MakeText("Purged",  panelGO.transform, 18f, -16f, 28f, padL, padR);
+        _purgedText.alignment = TextAlignmentOptions.Right;
 
+        // row 2: the meter. Dark track, red-hatched "AI" side underneath, aged-paper "you" side on top.
         var barGO = new GameObject("BarBackground", typeof(RectTransform), typeof(Image));
         barGO.transform.SetParent(panelGO.transform, false);
         var barRT = (RectTransform)barGO.transform;
-        barRT.anchorMin = new Vector2(0f, 0f);
-        barRT.anchorMax = new Vector2(1f, 0f);
-        barRT.pivot = new Vector2(0.5f, 0f);
-        barRT.offsetMin = new Vector2(12f, 38f);
-        barRT.offsetMax = new Vector2(-rightInset, 52f);
+        barRT.anchorMin = new Vector2(0f, 1f);
+        barRT.anchorMax = new Vector2(1f, 1f);
+        barRT.pivot = new Vector2(0.5f, 1f);
+        barRT.offsetMin = new Vector2(padL, -64f);
+        barRT.offsetMax = new Vector2(-padR, -48f);
         _barBg = barGO.GetComponent<Image>();
-        _barBg.color = new Color(1f, 1f, 1f, 0.15f);
+        _barBg.color = BarTrackColor;
         _barBg.raycastTarget = false;
+
+        var hatchGO = new GameObject("AiHatch", typeof(RectTransform), typeof(Image));
+        hatchGO.transform.SetParent(barGO.transform, false);
+        var hatchRT = (RectTransform)hatchGO.transform;
+        hatchRT.anchorMin = Vector2.zero; hatchRT.anchorMax = Vector2.one;
+        hatchRT.offsetMin = hatchRT.offsetMax = Vector2.zero;
+        var hatch = hatchGO.GetComponent<Image>();
+        hatch.sprite = MakeHatchSprite();
+        hatch.type = Image.Type.Tiled;
+        hatch.color = new Color(1f, 1f, 1f, 0.55f);
+        hatch.raycastTarget = false;
 
         var fillGO = new GameObject("Fill", typeof(RectTransform), typeof(Image));
         fillGO.transform.SetParent(barGO.transform, false);
         _fillRT = (RectTransform)fillGO.transform;
+        _fillImage = fillGO.GetComponent<Image>();
+        _fillImage.raycastTarget = false;
         _fillRT.anchorMin = Vector2.zero;
         _fillRT.anchorMax = new Vector2(0f, 1f);
         _fillRT.offsetMin = _fillRT.offsetMax = Vector2.zero;
-        _fillImage = fillGO.GetComponent<Image>();
         _fillImage.color = Gray;
-        _fillImage.raycastTarget = false;
 
-        // caption under the bar: what fills it, what drains it
-        var capGO = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI));
-        capGO.transform.SetParent(panelGO.transform, false);
-        var capRT = (RectTransform)capGO.transform;
-        capRT.anchorMin = new Vector2(0f, 0f);
-        capRT.anchorMax = new Vector2(1f, 0f);
-        capRT.pivot = new Vector2(0.5f, 0f);
-        capRT.offsetMin = new Vector2(12f, 8f);
-        capRT.offsetMax = new Vector2(-12f, 32f);
-        _captionText = capGO.GetComponent<TextMeshProUGUI>();
+        // row 3: who pushes the bar which way
+        _youText = MakeText("You", panelGO.transform, 16f, -68f, 22f, padL, padR);
+        _youText.text = "You";
+        _aiText = MakeText("AI", panelGO.transform, 16f, -68f, 22f, padL, padR);
+        _aiText.text = "AI";
+        _aiText.alignment = TextAlignmentOptions.Right;
+
+        // caption (first ~45 s only): what fills the bar, what drains it
+        _captionText = MakeText("Caption", panelGO.transform, 15f, -92f, 40f, padL, padR);
         _captionText.text = _barCaption;
-        _captionText.fontSize = 17f;
         _captionText.enableAutoSizing = true;
         _captionText.fontSizeMin = 12f;
-        _captionText.fontSizeMax = 17f;
+        _captionText.fontSizeMax = 15f;
         _captionText.fontStyle = FontStyles.Italic;
-        _captionText.color = new Color(0.85f, 0.85f, 0.85f);
-        _captionText.alignment = TextAlignmentOptions.MidlineLeft;
-        _captionText.enableWordWrapping = false;
-        _captionText.raycastTarget = false;
+        _captionText.enableWordWrapping = true;
+        _captionText.alignment = TextAlignmentOptions.TopLeft;
 
+        foreach (TMP_Text t in new[] { _labelText, _purgedText, _youText, _aiText, _captionText })
+        {
+            if (_paperFont != null) t.font = _paperFont;
+            t.color = Ink;
+        }
+        _aiText.color = BloodInk;
+
+        // ---- the AI: glitchy red robot inside the panel, right side (all its animations unchanged) ----
         var aiGO = new GameObject("EvilAI", typeof(RectTransform), typeof(Image));
         aiGO.transform.SetParent(panelGO.transform, false);
         _aiRT = (RectTransform)aiGO.transform;
         _aiRT.anchorMin = _aiRT.anchorMax = new Vector2(1f, 0.5f);
         _aiRT.pivot = new Vector2(1f, 0.5f);
         _aiRT.sizeDelta = new Vector2(iconSize, iconSize);
-        _aiRT.anchoredPosition = new Vector2(-14f, 0f);
+        _aiRT.anchoredPosition = AiBasePos;
         _aiImage = aiGO.GetComponent<Image>();
         _aiImage.sprite = AiPortrait.Get(AiSprite);
         _aiImage.preserveAspect = true;
@@ -529,6 +585,29 @@ public class AuditHUD : MonoBehaviour
         _panel.gameObject.SetActive(_showFromStart);
     }
 
+    private Color BarTrackColor => new Color(0.16f, 0.10f, 0.09f, 1f);
+
+    // Typewriter font (Special Elite), already used elsewhere in this scene. Falls back to TMP's default font.
+    private void LoadPaperArt()
+    {
+        foreach (TMP_FontAsset f in Resources.FindObjectsOfTypeAll<TMP_FontAsset>())
+            if (f != null && f.name.StartsWith("SpecialElite")) { _paperFont = f; return; }
+    }
+
+    // Small repeating diagonal-free hatch: 3 px red, 4 px gap. Tiled across the AI's side of the bar.
+    private static Sprite MakeHatchSprite()
+    {
+        const int W = 7, H = 4;
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+        var px = new Color[W * H];
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+                px[y * W + x] = x < 3 ? new Color(0.77f, 0.20f, 0.16f, 1f) : new Color(0f, 0f, 0f, 0f);
+        tex.SetPixels(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
     private void BuildBubble(Transform panel)
     {
         var go = new GameObject("AiBubble", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
@@ -537,7 +616,7 @@ public class AuditHUD : MonoBehaviour
         _bubbleRT.anchorMin = _bubbleRT.anchorMax = new Vector2(0f, 0f);
         _bubbleRT.pivot = new Vector2(0f, 1f);
         _bubbleRT.anchoredPosition = new Vector2(0f, -6f);
-        _bubbleRT.sizeDelta = new Vector2(560f, 44f);
+        _bubbleRT.sizeDelta = new Vector2(PanelW, 44f);
         var img = go.GetComponent<Image>();
         img.color = new Color(0.25f, 0.02f, 0.05f, 0.88f);
         img.raycastTarget = false;

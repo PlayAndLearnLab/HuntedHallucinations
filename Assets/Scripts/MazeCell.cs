@@ -35,15 +35,15 @@ public class MazeCell : MonoBehaviour
             $"Back:{_backWall.activeSelf}");
     }
 
-    public void HighlightPath(Color color)
-    {
-        // Finds the Renderer on the floor child object or the main cell
-        Renderer renderer = GetComponentInChildren<Renderer>();
-        if (renderer != null)
-        {
-            renderer.material.color = color;
-        }
-    }
+    // public void HighlightPath(Color color)
+    // {
+    //     // Finds the Renderer on the floor child object or the main cell
+    //     Renderer renderer = GetComponentInChildren<Renderer>();
+    //     if (renderer != null)
+    //     {
+    //         renderer.material.color = color;
+    //     }
+    // }
 
     public void ClearLeftWall() => _leftWall.SetActive(false);
     public void ClearRightWall() => _rightWall.SetActive(false);

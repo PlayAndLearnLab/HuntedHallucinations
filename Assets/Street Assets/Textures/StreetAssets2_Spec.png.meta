@@ -1,5 +1,12 @@
 fileFormatVersion: 2
 guid: b5ce026a924a3de45bf29c6d805a9df4
+AssetOrigin:
+  serializedVersion: 1
+  productId: 4565
+  packageName: Street Assets
+  packageVersion: 1.1
+  assetPath: Assets/Street Assets/Textures/StreetAssets2_Spec.png
+  uploadId: 26962
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -69,12 +76,12 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 1024
+    maxTextureSize: 512
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 1
     compressionQuality: 50
-    crunchedCompression: 0
+    crunchedCompression: 1
     allowsAlphaSplitting: 0
     overridden: 0
     ignorePlatformSupport: 0
@@ -128,10 +135,3 @@ TextureImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 4565
-  packageName: Street Assets
-  packageVersion: 1.1
-  assetPath: Assets/Street Assets/Textures/StreetAssets2_Spec.png
-  uploadId: 26962

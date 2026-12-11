@@ -64,10 +64,17 @@ public class TimerManager : MonoBehaviour
         }
     }
 
+    private int _lastShownSeconds = -1;
+
     private void UpdateDisplay()
     {
-        int minutes = Mathf.FloorToInt(_timeRemaining / 60);
-        int seconds = Mathf.FloorToInt(_timeRemaining % 60);
+        // Only build a new string when the displayed second changes (was every frame -> GC stutter on web).
+        int totalSeconds = Mathf.FloorToInt(_timeRemaining);
+        if (totalSeconds == _lastShownSeconds) return;
+        _lastShownSeconds = totalSeconds;
+
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
         if (_timerText != null)
             _timerText.text = $"{minutes:00}:{seconds:00}";
     }

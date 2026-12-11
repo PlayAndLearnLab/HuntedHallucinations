@@ -70,8 +70,9 @@ public class VisualPuzzleSpawner : MonoBehaviour
 
     private void SetVisible(GameObject obj, bool visible)
     {
-        foreach (var renderer in obj.GetComponentsInChildren<Renderer>())
-            renderer.enabled = visible;
+        // SetActive (not just renderers) so hidden props' lights, particles, animators,
+        // scripts and colliders don't run before the player reaches the junction.
+        obj.SetActive(visible);
     }
 
     private void Shuffle<T>(List<T> list)

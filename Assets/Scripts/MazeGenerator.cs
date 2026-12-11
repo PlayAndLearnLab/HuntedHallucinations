@@ -32,6 +32,10 @@ public class MazeGenerator : MonoBehaviour
     [Header("Validation")]
     [SerializeField] private int _maxRegenerationAttempts = 5;
 
+    [Header("Loading Overlay")]
+    [Tooltip("Full-screen 'Building maze...' panel. Shown while the maze generates/validates (first build and MazeCollapse rebuilds).")]
+    [SerializeField] private GameObject _loadingOverlay;
+
     [Header("Extra Connections (loops)")]
     [Tooltip("How many extra openings to knock through after the exit has been chosen. Each one joins two cells that " +
              "weren't connected, creating a loop and usually a new junction. 0 = perfect maze (old behaviour).")]
@@ -107,6 +111,10 @@ public class MazeGenerator : MonoBehaviour
 
     private IEnumerator BuildMaze(Vector3 origin)
 {
+    // Show the overlay and let one frame draw it BEFORE the heavy work starts.
+    if (_loadingOverlay != null) _loadingOverlay.SetActive(true);
+    yield return null;
+
     bool valid = false;
     int attempt = 0;
 
@@ -147,6 +155,11 @@ public class MazeGenerator : MonoBehaviour
         Vector3 binderPosition = _mazeGrid[0, 0].transform.position + Vector3.up * 0.5f + Vector3.forward * 2f + Vector3.right * 1f;
         _binderInstance = Instantiate(_gddBinderPrefab, binderPosition, Quaternion.identity);
     }
+
+    // Free memory left over from destroyed mazes (validation regenerations / MazeCollapse).
+    yield return Resources.UnloadUnusedAssets();
+
+    if (_loadingOverlay != null) _loadingOverlay.SetActive(false);
 }
 
     private IEnumerator CarveMaze(Vector3 origin)
